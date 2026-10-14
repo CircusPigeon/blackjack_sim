@@ -130,7 +130,7 @@ among linear counts — and the finding is that Hi-Lo already reaches it.
 **HIOPT2 / ZEN / OMEGA2 — level-2 counting systems.** Finer per-card tags (to ±2)
 that read the *playing* value of the deck better than Hi-Lo at the cost of a
 little betting correlation (BC ≈ 0.91–0.96 vs Hi-Lo's 0.96; playing efficiency
-≈ 0.74–0.78 vs 0.63). Each bets **and** makes its index deviations on its *own*
+≈ 0.55–0.61 vs 0.44). Each bets **and** makes its index deviations on its *own*
 true count. The engine tracks every system's running count with tags rescaled to
 Hi-Lo's per-card RMS, so one bet ramp and the same deviation thresholds apply to
 all counts on a shared true-count scale (system-specific index tables are not
@@ -168,7 +168,7 @@ total (**splits not modeled**), so it is the *no-split* playing ceiling.
 | **true count (TC)** | running count ÷ decks remaining — normalizes the count for shoe depth |
 | **effect of removal (EoR)** | how much removing one card of a given rank shifts the player's edge; the "true" per-card weights an optimal betting count targets (`precompute_eor.py`) |
 | **betting correlation (BC)** | how well a count's per-card tags track the EoR weights (1.0 = perfect). Hi-Lo ≈ 0.96; ORACLE = 1.0 by construction |
-| **playing efficiency (PE)** | how much of the composition-perfect playing gain a count captures via its index plays. Hi-Lo ≈ 0.63; level-2 counts (Hi-Opt II / Zen / Omega II) ≈ 0.74–0.78 |
+| **playing efficiency (PE)** | how much of the composition-perfect playing gain (over single-deck basic strategy) a count captures with one index play per decision, measured at single deck. Hi-Lo ≈ 0.44; level-2 counts (Hi-Opt II / Zen / Omega II) ≈ 0.55–0.61, ± 0.01 across independent runs. Griffin's analytic figures run somewhat higher (Hi-Lo ≈ 0.51) but rank the counts the same way |
 | **bet spread / ramp** | how a counter scales bets with TC: `spread_min`–`spread_max` units, climbing `spread_slope` units per +1 TC from `ramp_start` |
 | **wonging / back-counting** | sitting out hands while the count is unfavorable, playing only the good shoes (the `WONG` strategy). `wong_below` |
 | **index play / deviation** | a count-triggered exception to basic strategy; the *index* is the true count at which the alternative action becomes correct (the Illustrious 18 are the 18 most valuable) |
@@ -296,7 +296,7 @@ play** stays outside the live engine (~ms/decision); it lives in `ceiling`.
   playing is nonlinear and no linear count comes close.
 - **Level-2/3 counts trade betting correlation for playing efficiency.** Hi-Opt II,
   Zen, and Omega II have slightly lower betting correlation than Hi-Lo (≈ 0.91–0.96)
-  but markedly higher playing efficiency (≈ 0.74–0.78 vs Hi-Lo's 0.63). Zen is the
+  but markedly higher playing efficiency (≈ 0.55–0.61 vs Hi-Lo's 0.44). Zen is the
   balanced all-rounder; the extra playing efficiency pays off most in single- and
   double-deck games, where the composition swings are largest. Engine-validated:
   as playable strategies (`HIOPT2`/`ZEN`/`OMEGA2`), all three beat Hi-Lo by
@@ -336,4 +336,13 @@ alternative is COUNTX). The level-2 counters (HIOPT2/ZEN/OMEGA2) reuse the Hi-Lo
 cells and thresholds on their own RMS-rescaled count rather than system-specific
 index tables. ORACLE deliberately plays like COUNT (it isolates the *betting*
 count, not play). Risk sims resample i.i.d. hands (no within-shoe serial
-correlation).
+correlation). Playing efficiency is measured at single deck on the first
+stand/hit/double decision only (no splits, insurance or surrender); each count's
+index plays are fit on half of ~880k sampled hands and scored on the other half,
+and a shuffled-count control reads ≈ −0.02, so the PE figures are slightly
+conservative. Five independent runs (seeds 1–5) agree to within ± 0.01 (Hi-Lo
+0.43–0.45), and allowing two thresholds per decision lowers every count by about
+0.01 on every seed, so one index play per decision is not leaving measurable
+efficiency on the table. To reproduce a run:
+`python -c "import make_figures as M; print(M.playing_efficiency_study(1200000, seed=2, thresholds=(1, 2)))"`
+(~17 min).

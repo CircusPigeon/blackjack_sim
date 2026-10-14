@@ -936,25 +936,60 @@ def exp_deviation_value(trials, rounds):
     return [("deviation_value", fig)], nums
 
 
-def exp_counting_systems(trials, rounds):
-    """The betting-correlation vs playing-efficiency trade-off across counting
-    systems (Hi-Lo, the level-2 counts, and the EoR-optimal ORACLE weights).
+def _plot_bc_pe(rows, pe_control):
+    """BC vs PE scatter for exp_counting_systems; rows are (name, BC, PE)."""
+    fig = A._new_figure(figsize=(8.0, 6.0))
+    ax = fig.add_subplot(111)
+    offsets = {"Hi-Opt II": (6, -14)}  # keeps its label clear of Omega II's point
+    for name, bc, pe in rows:
+        color = "#8e44ad" if "ORACLE" in name else ("#2980b9" if name == "Hi-Lo" else "#c0392b")
+        ax.scatter([bc], [pe], s=70, color=color, zorder=3)
+        ax.annotate(name, (bc, pe), xytext=offsets.get(name, (6, 4)), textcoords="offset points",
+                    fontsize=10)
+    ax.axhline(pe_control, color="#7f8c8d", ls="--", lw=1.0,
+               label="no-information control (Hi-Lo counts shuffled)")
+    ax.legend(fontsize=9, loc="center right")
+    A._style(ax, "The betting-vs-playing trade-off in counting systems",
+             "betting correlation (BC)", "playing efficiency (index plays vs perfect play, 1 deck)")
+    return fig
+
+
+def playing_efficiency_study(n_samples, seed=1, thresholds=(1,)):
+    """Betting correlation and playing efficiency for Hi-Lo, the level-2 counts,
+    and the EoR-optimal ORACLE weights.
 
     BC: frequency-weighted correlation of a system's tags with the engine's
     effect-of-removal weights. PE: the share of the composition-perfect playing
-    gain (over basic) the system captures with its best count-based index plays,
-    measured with the ca.py solver at single deck -- for every decision cell,
-    samples are binned by the system's true count and each bin takes the action
-    with the best mean EV (a plain corr(count, gain) would be ~0 because the
-    perfect-play gain is symmetric in the count)."""
+    gain the system captures with count-based index plays, measured with the ca.py
+    solver at single deck. For every decision cell (player total, soft, upcard) the
+    system gets one index play: action a1 below a true-count threshold, a2 at or
+    above it (thresholds=(2,) also scores a two-threshold a1/a2/a3 rule, as a check).
+    PE = (EV of those index plays - EV of the best count-blind play) /
+    (EV of perfect play - EV of the best count-blind play), the count-blind play
+    being single-deck basic strategy. (A plain corr(count, gain) would be ~0 because
+    the perfect-play gain is symmetric in the count.)
+
+    Guards that keep the estimate honest:
+      * cross-fitting: each cell's index play is fit on one half of the samples and
+        scored on the other, so a count is only credited for what it predicts
+        (fitting and scoring on the same samples credits noise);
+      * one threshold per cell, like a real index play, instead of a free action per
+        true-count bin, which is too flexible to learn from a feasible sample;
+      * a common scale: every count runs on its tags rescaled to Hi-Lo's per-card
+        RMS (as the engine plays them), so all true counts share one bin width;
+      * a no-information control: Hi-Lo's true counts shuffled across samples, which
+        keeps the bin structure but destroys the information. It should read ~0.
+
+    Returns {"rows": {k: [(name, BC, PE), ...]}, "control": {k: PE}, "count_blind_share",
+    "samples"}, keyed by the number of thresholds k."""
     import ca
     from play import Play
     from strategy import _hardPlay, _softPlay
-    from deck import COUNT_SYSTEMS, SYSTEM_LABELS, eor_tags
+    from deck import COUNT_SYSTEMS, SYSTEM_LABELS, SYSTEM_TAGS_SCALED, eor_tags
 
     systems = {"Hi-Lo": {1: -1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 0, 8: 0, 9: 0, 10: -1}}
-    for key, tags in COUNT_SYSTEMS.items():
-        systems[SYSTEM_LABELS[key]] = tags
+    for key in COUNT_SYSTEMS:
+        systems[SYSTEM_LABELS[key]] = SYSTEM_TAGS_SCALED[key]
     eor = eor_tags(True, False)
     systems["ORACLE (EoR)"] = {c: eor[c] for c in range(1, 11)}
 
@@ -970,9 +1005,8 @@ def exp_counting_systems(trials, rounds):
 
     # --- realized playing efficiency, sampled with the CA solver (1 deck) ---
     STAND, DOUBLE = Play.STAND.value, Play.DOUBLE.value
-    n_samples = R(60000, 2000)
     numPacks, h17 = 1, True
-    rng = np.random.default_rng(1)
+    rng = np.random.default_rng(seed)
     full = np.zeros(11)
     deck = []
     for r in range(1, 10):
@@ -1020,28 +1054,85 @@ def exp_counting_systems(trials, rounds):
             tcs[nm].append(float((tagarr[nm] * rem).sum()) / (N / 52.0))
 
     es = np.array(ev["es"]); eh = np.array(ev["eh"]); ed = np.array(ev["ed"]); bs = np.array(ev["basic"])
-    perfect = float((np.maximum.reduce([es, eh, ed]) - bs).sum())
-    rows = []
-    for nm in names:
-        tcbin = np.floor(np.asarray(tcs[nm])).astype(int)
-        groups = {}
-        for i in range(len(es)):
-            g = groups.setdefault((cellk[i], tcbin[i]), [0.0, 0.0, 0.0, 0.0])
-            g[0] += es[i]; g[1] += eh[i]; g[2] += ed[i]; g[3] += bs[i]
-        captured = sum(max(g[0], g[1], g[2]) - g[3] for g in groups.values())
-        pe = captured / perfect
-        bc = wcorr([systems[nm][c] for c in range(1, 11)], eor_vec)
-        rows.append((nm, bc, pe))
+    acts = np.stack([es, eh, ed], axis=1)
+    v_perfect = float(acts.max(axis=1).sum())
+    fold = np.arange(len(es)) % 2
+    cells = {}
+    for i, c in enumerate(cellk):
+        cells.setdefault(c, []).append(i)
+    cells = {c: np.array(ix) for c, ix in cells.items()}
 
-    fig = A._new_figure(figsize=(8.0, 6.0))
-    ax = fig.add_subplot(111)
-    for name, bc, pe in rows:
-        color = "#8e44ad" if "ORACLE" in name else ("#2980b9" if name == "Hi-Lo" else "#c0392b")
-        ax.scatter([bc], [pe], s=70, color=color, zorder=3)
-        ax.annotate(name, (bc, pe), xytext=(6, 4), textcoords="offset points", fontsize=10)
-    A._style(ax, "The betting-vs-playing trade-off in counting systems",
-             "betting correlation (BC)", "playing efficiency (share of perfect-play gain, 1 deck)")
+    def best_index_play(bins, a, k):
+        # best rule with up to k thresholds on these samples: one action for each stretch of
+        # true counts between thresholds (equal neighbours = fewer thresholds, all equal = the
+        # count-blind case). returns (thresholds, actions), len(actions) == len(thresholds) + 1.
+        ub, inv = np.unique(bins, return_inverse=True)
+        per_bin = np.zeros((len(ub), 3))
+        np.add.at(per_bin, inv, a)
+        below = np.vstack([np.zeros(3), np.cumsum(per_bin, axis=0)])
+        above = per_bin.sum(axis=0) - below
+        cut_at = np.append(ub, np.inf)
+        if (k == 1):
+            vals = below[:, :, None] + above[:, None, :]
+            t, a1, a2 = np.unravel_index(int(np.argmax(vals)), vals.shape)
+            return [cut_at[t]], [a1, a2]
+        between = below[None, :, :] - below[:, None, :]       # [t1, t2, action]: bins in [t1, t2)
+        vals = (below[:, None, :, None, None] + between[:, :, None, :, None]
+                + above[None, :, None, None, :])
+        vals[np.tril_indices(len(below), -1)] = -np.inf       # cuts must be ordered, t1 <= t2
+        t1, t2, a1, a2, a3 = np.unravel_index(int(np.argmax(vals)), vals.shape)
+        return [cut_at[t1], cut_at[t2]], [a1, a2, a3]
+
+    def index_play_value(tc, k):
+        # cross-fitted total EV of each decision cell's best index play: the rule is fit on one
+        # half of the samples and scored on the other, so a count is credited only for what it
+        # predicts. a cell with no fitting samples falls back to basic strategy.
+        tcbin = np.floor(np.asarray(tc)).astype(int)
+        total = 0.0
+        for half in (0, 1):
+            for ix in cells.values():
+                fit, score = ix[fold[ix] != half], ix[fold[ix] == half]
+                if (len(score) == 0):
+                    continue
+                if (len(fit) == 0):
+                    total += bs[score].sum()
+                    continue
+                cuts, rule = best_index_play(tcbin[fit], acts[fit], k)
+                seg = np.searchsorted(cuts, tcbin[score], side="right")
+                total += acts[score, np.asarray(rule)[seg]].sum()
+        return total
+
+    # PE is measured against the best count-blind play in each cell (single-deck basic
+    # strategy, fit the same cross-fitted way), not the engine's multi-deck basic tables,
+    # so the small gain from single-deck basic-strategy differences isn't credited to a count.
+    v_blind = index_play_value(np.zeros(len(es)), 1)
+    shuffled = rng.permutation(tcs["Hi-Lo"])
+    bcs = {nm: wcorr([systems[nm][c] for c in range(1, 11)], eor_vec) for nm in names}
+    out = {"rows": {}, "control": {}, "samples": len(es),
+           # share of the perfect-play gain over the engine's (multi-deck) basic tables that is
+           # just single-deck basic strategy, i.e. available without counting
+           "count_blind_share": (v_blind - bs.sum()) / (v_perfect - bs.sum())}
+    for k in thresholds:
+        def playing_efficiency(tc):
+            return (index_play_value(tc, k) - v_blind) / (v_perfect - v_blind)
+        out["rows"][k] = [(nm, bcs[nm], playing_efficiency(tcs[nm])) for nm in names]
+        out["control"][k] = playing_efficiency(shuffled)
+    return out
+
+
+def exp_counting_systems(trials, rounds):
+    """The betting-correlation vs playing-efficiency trade-off across counting
+    systems; see playing_efficiency_study for how each number is measured."""
+    # cross-fitted thresholds pay a small overfitting cost that shrinks with the sample
+    # (the shuffled control reads about -0.1 at 240k draws, -0.06 at 480k), so this
+    # spec runs large; ~20 min at full size
+    res = playing_efficiency_study(R(1200000, 2000))
+    rows, pe_control = res["rows"][1], res["control"][1]
+    fig = _plot_bc_pe(rows, pe_control)
     nums = {name: {"BC": round(bc, 3), "PE": round(pe, 3)} for name, bc, pe in rows}
+    nums["no-information control"] = {"PE": round(pe_control, 3)}
+    nums["count-blind share"] = round(res["count_blind_share"], 3)
+    nums["samples"] = res["samples"]
     return [("level23_bc_pe", fig)], nums
 
 

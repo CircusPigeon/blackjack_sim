@@ -311,24 +311,29 @@
     "numbers": {
       "Hi-Lo": {
         "BC": 0.959,
-        "PE": 0.63
+        "PE": 0.444
       },
       "Hi-Opt II": {
         "BC": 0.912,
-        "PE": 0.768
+        "PE": 0.603
       },
       "Zen": {
         "BC": 0.957,
-        "PE": 0.736
+        "PE": 0.554
       },
       "Omega II": {
         "BC": 0.919,
-        "PE": 0.779
+        "PE": 0.614
       },
       "ORACLE (EoR)": {
         "BC": 1.0,
-        "PE": 0.664
-      }
+        "PE": 0.481
+      },
+      "no-information control": {
+        "PE": -0.02
+      },
+      "count-blind share": 0.197,
+      "samples": 878754
     },
     "files": [
       "figures\\level23_bc_pe.svg",
