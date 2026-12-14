@@ -1,5 +1,8 @@
-# Runtime dependencies for the Blackjack Lab.
+# Runtime dependencies for the Blackjack Lab engine, CLI (main.py) and tests.
 #   pip install -r requirements.txt
+#
+# The GUI, plots and make_figures.py also need matplotlib:
+#   pip install -r requirements-plots.txt
 #
 # tkinter (the GUI toolkit) ships with CPython on Windows/macOS. On Debian/Ubuntu
 # Linux you may need it from the system package manager:  sudo apt install python3-tk
@@ -8,5 +11,4 @@
 # and make_figures.py do not. Uncomment if you want DataFrame export.
 
 numpy>=1.21
-matplotlib>=3.5
 # pandas>=1.3

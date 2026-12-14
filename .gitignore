@@ -8,6 +8,9 @@
 results/*
 !results/calib.npz
 
+# Scratch thumbnails
+figures/_thumb_tmp.png
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

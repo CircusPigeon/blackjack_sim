@@ -1,0 +1,4 @@
+# Plotting extras: the GUI (gui.py), the plots experiments save, and make_figures.py.
+#   pip install -r requirements.txt -r requirements-plots.txt
+-r requirements.txt
+matplotlib>=3.5

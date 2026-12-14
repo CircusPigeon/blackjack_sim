@@ -67,4 +67,5 @@ def main():
     experiment.run(config)
 
 
-main()
+if __name__ == "__main__":
+    main()

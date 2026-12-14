@@ -251,8 +251,9 @@ def _run_game_trials(config, outdir, save_plots=True, cancel=None, progress=None
     else:
         cause = "the session ends"
     if (save_plots):
-        A.plot_survival_hist(survival, os.path.join(outdir, config.label + "_survival.png"))
-        print("Wrote results/" + config.label + "_survival.png")
+        wrote = A.plot_survival_hist(survival, os.path.join(outdir, config.label + "_survival.png"))
+        if (wrote):
+            print("Wrote " + wrote)
     traj_means = {s: msum[s] / n_traj[s] for s in tracked if (n_traj[s] and len(msum[s]))}
     return {"trials": agg, "survival": survival, "survival_cause": cause, "results": results,
             "edge_rows": edge_rows, "hero": hero, "trajectories": trajectories,

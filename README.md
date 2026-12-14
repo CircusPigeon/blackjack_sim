@@ -1,5 +1,7 @@
 # Blackjack Lab
 
+[![tests](https://github.com/CircusPigeon/blackjack_sim/actions/workflows/tests.yml/badge.svg)](https://github.com/CircusPigeon/blackjack_sim/actions/workflows/tests.yml)
+
 A from-scratch blackjack engine and advantage-play research lab. One config-driven
 runner measures basic strategy, card counting, shuffle tracking, the casino
 detection ("heat") game, bankroll risk-of-ruin, and the composition-exact
@@ -34,11 +36,15 @@ Full numbers, methods, and 95% confidence intervals in [Selected findings](#sele
 Python 3.9+ on Windows, macOS, or Linux.
 
 ```
-git clone <this-repo>
-cd Blackjack_Sim
-pip install -r requirements.txt      # numpy + matplotlib
+git clone https://github.com/CircusPigeon/blackjack_sim.git
+cd blackjack_sim
+pip install -r requirements.txt          # numpy: engine, CLI and tests
+pip install -r requirements-plots.txt    # matplotlib: GUI, plots, make_figures.py
 python gui.py
 ```
+
+The engine, `main.py` and the tests need only numpy; skip the second line if you
+only want the command line.
 
 `tkinter` (the GUI toolkit) ships with CPython; on Debian/Ubuntu install it with
 `sudo apt install python3-tk`. `pandas` is optional (CSV/DataFrame export only).

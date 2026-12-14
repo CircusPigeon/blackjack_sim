@@ -17,8 +17,6 @@ construction (each point averages thousands of resampled sessions).
     python make_figures.py --only heat,penetration
     python make_figures.py --trials 40 --rounds 60000   # higher fidelity (slower)
     python make_figures.py --smoke                 # tiny sizes, just to test plumbing
-
-NOTE: the lineup below is a DRAFT for review; tune conditions/seeds/sizes first.
 """
 
 import os
