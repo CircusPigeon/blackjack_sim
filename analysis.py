@@ -27,17 +27,24 @@ def export_csv(records, path):
     return path
 
 
-def export_meta(config_dict, summary_rows, path):
+def export_meta(config_dict, stats_rows, path):
+    """Write the run's config and per-strategy edges (both definitions; see
+    edge_stats) as JSON."""
+    keys = ("strategy", "hands", "initial_bet", "action", "profit",
+            "edge_pct_initial", "ci95_pct_initial", "edge_pct_action")
     blob = {"config": config_dict,
-            "summary": [{"strategy": s, "wagered": w, "profit": r, "edge_pct": e}
-                        for (s, w, r, e) in summary_rows]}
+            "summary": [{k: d[k] for k in keys} for d in stats_rows]}
     with open(path, "w") as f:
         json.dump(blob, f, indent=2)
     return path
 
 
 def summary(records):
-    """Per-strategy totals: (strategy, wagered, profit, edge%)."""
+    """Per-strategy totals: (strategy, action, profit, edge%), where action is the
+    total amount put at risk (initial bets plus doubles, splits and insurance) and
+    edge% = 100 * profit / action. This is the edge make_figures.py reports, and so
+    the one the README's numbers use; edge_stats() also gives the per-initial-bet
+    house edge."""
     acc = {}
     for i in range(num_rows(records)):
         s = records["strategy"][i]
@@ -52,37 +59,46 @@ def summary(records):
     return rows
 
 
-def summary_stats(records):
-    """Per-strategy stats with a 95% confidence interval on the edge and the win
-    rate in units. A single run's edge is a noisy estimate, and the CI says how
-    noisy: edge = sum(result)/sum(bet), and Var(sum result) ~ hands * var(result),
-    so SE(edge%) = 100 * sd(result) / (mean_bet * sqrt(hands)).
+def edge_stats(records):
+    """Per-strategy edge under both common definitions, with a 95% CI.
 
-    Returns a list of dicts: strategy, wagered, profit, edge (%), ci (95% half-
-    width, %), win100 (units per 100 hands), hands. Bets/results are in dollars
-    (unit x units); the unit is the smallest positive bet, so win100 is in units."""
+      edge_pct_initial  100 * profit / sum of initial bets: the conventional house
+                        edge (Griffin, Wizard of Odds)
+      edge_pct_action   100 * profit / total action (initial bets plus doubles,
+                        splits and insurance): what summary() and the figures use
+
+    so edge_pct_action * action == edge_pct_initial * initial_bet. The CI is on the
+    per-initial-bet edge: Var(sum result) ~ hands * var(result), so
+    SE(edge%) = 100 * sd(result) * sqrt(hands) / initial_bet.
+
+    Returns a list of dicts: strategy, hands, initial_bet, action, profit,
+    edge_pct_initial, ci95_pct_initial, edge_pct_action, win100 (units per 100
+    hands). Bets/results are in dollars (unit x units); the unit is the smallest
+    positive bet, so win100 is in units."""
     n = num_rows(records)
     pos = [records["bet"][i] for i in range(n) if records["bet"][i] > 0]
     unit = min(pos) if pos else 1.0
     acc = {}
     for i in range(n):
         s = records["strategy"][i]
-        d = acc.setdefault(s, [0.0, 0.0, 0.0, 0])     # bet, result, result^2, hands
+        d = acc.setdefault(s, [0.0, 0.0, 0.0, 0.0, 0])  # bet, action, result, result^2, hands
         r = records["result"][i]
         d[0] += records["bet"][i]
-        d[1] += r
-        d[2] += r * r
-        d[3] += 1
+        d[1] += records["wagered"][i]
+        d[2] += r
+        d[3] += r * r
+        d[4] += 1
     out = []
-    for s, (wagered, profit, res2, hands) in acc.items():
-        edge = (100.0 * profit / wagered) if wagered else 0.0
-        mean_bet = (wagered / hands) if hands else 0.0
+    for s, (bet, action, profit, res2, hands) in acc.items():
         var_res = (res2 / hands - (profit / hands) ** 2) if hands else 0.0
-        se = (100.0 * math.sqrt(max(var_res, 0.0)) / (mean_bet * math.sqrt(hands))) \
-            if (mean_bet > 0 and hands > 0) else 0.0
-        win100 = (100.0 * (profit / hands) / unit) if (hands and unit) else 0.0
-        out.append({"strategy": s, "wagered": wagered, "profit": profit, "edge": edge,
-                    "ci": 1.96 * se, "win100": win100, "hands": hands})
+        se = (100.0 * math.sqrt(max(var_res, 0.0)) * math.sqrt(hands) / bet) \
+            if (bet > 0 and hands > 0) else 0.0
+        out.append({"strategy": s, "hands": hands, "initial_bet": bet, "action": action,
+                    "profit": profit,
+                    "edge_pct_initial": (100.0 * profit / bet) if bet else 0.0,
+                    "ci95_pct_initial": 1.96 * se,
+                    "edge_pct_action": (100.0 * profit / action) if action else 0.0,
+                    "win100": (100.0 * (profit / hands) / unit) if (hands and unit) else 0.0})
     return out
 
 

@@ -76,6 +76,8 @@ def _bundle(cfg):
 
 
 def _edge(bundle, strat):
+    """Edge % per total action (analysis.summary), the definition every README
+    number uses. The per-initial-bet house edge is analysis.edge_stats."""
     for (s, w, p, e) in bundle.get("summary", []):
         if (s == strat):
             return e

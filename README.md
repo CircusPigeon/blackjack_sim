@@ -166,6 +166,7 @@ total (**splits not modeled**), so it is the *no-split* playing ceiling.
 
 | term | meaning |
 |---|---|
+| **edge** | profit as a percentage of **total action**: initial bets plus doubles, splits and insurance. The simulated edges `make_figures.py` reports (`analysis.summary`) use this. The usual house edge (Griffin, Wizard of Odds) is per **initial bet**, which is about 13% larger in size for basic strategy; `python main.py game` prints both (`edge/bet`, `edge/action`) and the JSON export has both |
 | **H17 / S17** | dealer hits / stands on soft 17 (an ace as 11, e.g. A-6). H17 is ~0.2% worse for the player. `hitSoft17` |
 | **3:2 vs 6:5** | blackjack payout: 3:2 pays 1.5×; 6:5 pays 1.2× and costs the player ≈ 1.3%. `blackjackPays` |
 | **late surrender** | forfeit half the bet and fold after seeing your two cards and the dealer upcard (first decision only, after the dealer checks for blackjack). Off by default — most casinos don't offer it. `surrender` |

@@ -103,14 +103,20 @@ def _run_game(config, outdir, save_plots=True, cancel=None, progress=None):
     game = run_experiment(config, record=True, cancel=cancel, progress=progress)
     rec = game.records
     rows = A.summary(rec)
-    stats = A.summary_stats(rec)
+    stats = A.edge_stats(rec)
     print("[%s]  %d hands | shuffle=%s | dummies=%d"
           % (config.label, config.rounds, config.shuffle, config.dummyPlayers))
-    A.print_table([(d["strategy"], "%.0f" % d["wagered"], "%+.0f" % d["profit"],
-                    "%+.3f +/- %.3f" % (d["edge"], d["ci"]), "%+.2f" % d["win100"])
+    A.print_table([(d["strategy"], "%.0f" % d["initial_bet"], "%.0f" % d["action"],
+                    "%+.0f" % d["profit"],
+                    "%+.3f +/- %.3f" % (d["edge_pct_initial"], d["ci95_pct_initial"]),
+                    "%+.3f" % d["edge_pct_action"], "%+.2f" % d["win100"])
                    for d in stats],
-                  ["strategy", "wagered", "profit", "edge % (95% CI)", "units/100"])
-    if (any(d["strategy"] in COUNTERS and abs(d["edge"]) < d["ci"] for d in stats)):
+                  ["strategy", "initial bets", "action", "profit",
+                   "edge/bet % (95% CI)", "edge/action %", "units/100"])
+    print("edge/bet: profit per initial bet (the usual house edge). edge/action: per\n"
+          "total amount risked (with doubles, splits, insurance); the figures use this.")
+    if (any(d["strategy"] in COUNTERS and abs(d["edge_pct_initial"]) < d["ci95_pct_initial"]
+            for d in stats)):
         print("Note: a counting edge within its +/- CI of zero is not yet distinguishable "
               "from break-even -- raise Rounds (or use Trials) to resolve it.")
 
@@ -146,7 +152,7 @@ def _run_game(config, outdir, save_plots=True, cancel=None, progress=None):
 
     if (save_plots):
         A.export_csv(rec, os.path.join(outdir, config.label + ".csv"))
-        A.export_meta(config.to_dict(), rows, os.path.join(outdir, config.label + ".json"))
+        A.export_meta(config.to_dict(), stats, os.path.join(outdir, config.label + ".json"))
         print("\nWrote " + os.path.join(outdir, config.label + ".{csv,json}"))
     return {"summary": rows, "edges": edges(game), "records": rec, "hero": hero, "edge_rows": edge_rows}
 
@@ -236,7 +242,7 @@ def _run_game_trials(config, outdir, save_plots=True, cancel=None, progress=None
                      "%+.3f +/- %.3f" % (edge, 1.96 * se),
                      "%+.2f" % win100))
     A.print_table(rows, ["strategy", "P(ruin)", "P(bar)", "med.hands",
-                         "med.profit", "edge % (95% CI)", "units/100"])
+                         "med.profit", "edge/action % (95% CI)", "units/100"])
     survival = {s: agg[s]["hands"] for s in tracked}
     results = {s: agg[s]["profit"] for s in tracked}
     edge_rows = {s: A.edge_rows_from_acc(edge_acc, s) for s in tracked}

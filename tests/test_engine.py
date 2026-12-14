@@ -220,6 +220,38 @@ def test_insurance_on_min_bet_is_placed():
     assert abs((g.money - m0) - (2 * 0.5 - 1.0)) < 1e-12
 
 
+
+# --- edge definitions ---------------------------------------------------------
+
+def _three_rows():
+    # BASIC: a won 10 bet, a doubled 10 bet that won 20, a lost 10 bet.
+    return {"round": [1, 2, 3], "strategy": ["BASIC"] * 3, "true_count": [0.0, 1.0, -1.0],
+            "bet": [10, 10, 10], "wagered": [10, 20, 10], "result": [10, 20, -10],
+            "bankroll": [10, 30, 20]}
+
+
+def test_edge_per_initial_bet_and_per_action():
+    import analysis as A
+    (d,) = A.edge_stats(_three_rows())
+    assert d["initial_bet"] == 30 and d["action"] == 40 and d["profit"] == 20 and d["hands"] == 3
+    assert abs(d["edge_pct_initial"] - 100 * 20 / 30) < 1e-12
+    assert abs(d["edge_pct_action"] - 100 * 20 / 40) < 1e-12
+    assert abs(d["edge_pct_action"] * d["action"] - d["edge_pct_initial"] * d["initial_bet"]) < 1e-9
+    # summary() (what the figures use) is the per-action edge
+    assert A.summary(_three_rows()) == [("BASIC", 40, 20, 50.0)]
+
+
+def test_json_export_has_both_edges():
+    import json
+    import analysis as A
+    with tempfile.TemporaryDirectory() as tmp:
+        path = A.export_meta({"x": 1}, A.edge_stats(_three_rows()), os.path.join(tmp, "m.json"))
+        with open(path) as f:
+            row = json.load(f)["summary"][0]
+    assert {"edge_pct_initial", "edge_pct_action", "initial_bet", "action"} <= set(row)
+    assert "edge_pct" not in row
+
+
 # --- runner (no pytest required) -------------------------------------------
 
 def _main():
