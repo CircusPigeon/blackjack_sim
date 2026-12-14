@@ -33,7 +33,7 @@ Full numbers, methods, and 95% confidence intervals in [Selected findings](#sele
 
 ## Run it yourself
 
-Python 3.9+ on Windows, macOS, or Linux.
+Python 3.10+ on Windows, macOS, or Linux.
 
 ```
 git clone https://github.com/CircusPigeon/blackjack_sim.git
