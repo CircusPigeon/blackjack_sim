@@ -275,7 +275,7 @@ class Blackjack:
                 continue
             player = self.players[i]
             if (player.wantsInsurance(self._playSignal(player))):
-                ins = player.getBet() // 2
+                ins = player.getBet() / 2
                 player.insuranceBet = ins
                 player.totalWagered += ins
                 self.log("  " + player.getName() + " takes insurance (" + str(ins) + ")")
@@ -389,7 +389,7 @@ class Blackjack:
                 bet = player.bets[hi]
                 isNatural = (nHands == 1 and len(player.hand[hi]) == 2 and player.blackjack(hi))
                 if (player.surrendered[hi]):
-                    half = bet // 2
+                    half = bet / 2
                     self.transferMoney(player, -half)
                     result = "surrenders -" + str(half)
                 elif (player.bust(hi)):
@@ -398,7 +398,7 @@ class Blackjack:
                 elif (isNatural and dealerNatural):
                     result = "pushes (both blackjack)"
                 elif (isNatural):
-                    win = int(bjPays * bet)
+                    win = bjPays * bet
                     self.transferMoney(player, win)
                     result = "blackjack +" + str(win)
                 elif (dealerNatural):

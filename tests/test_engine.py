@@ -172,6 +172,54 @@ def test_engine_reproduces_known_edges():
     assert edge["DEALER"] < edge["BASIC"] < edge["COUNT"]      # counting beats basic beats mimic
 
 
+
+# --- settlement with fractional (bankroll_live) bets ------------------------
+
+def _live_table():
+    from config import Config
+    from blackjack import Blackjack
+    return Blackjack(Config(strategies=("COUNT",), bankroll_live=True, surrender=True))
+
+
+def _settle(cards, dealer, bet, surrendered=False, ins=0.0, nat=False):
+    bj = _live_table()
+    g = bj.guests[0]
+    g.hand, g.handDone, g.surrendered = [list(cards)], [False], [surrendered]
+    g.bets, g.bet, g.insuranceBet = [bet], bet, ins
+    bj.dealer.hand = [list(dealer)]
+    bj.act = [True]
+    m0 = g.money
+    bj.settle(nat)
+    return g.money - m0
+
+
+def test_fractional_bets_settle_exactly():
+    # Live-bankroll Kelly bets are floats; payouts must not be truncated.
+    assert abs(_settle([1, 10], [10, 7], 1.0) - 1.5) < 1e-12              # 3:2 natural
+    assert abs(_settle([1, 10], [10, 7], 3.7) - 5.55) < 1e-12
+    assert abs(_settle([10, 6], [10, 7], 1.0, surrendered=True) + 0.5) < 1e-12
+    assert abs(_settle([10, 6], [10, 7], 2.9, surrendered=True) + 1.45) < 1e-12
+    # Integer-unit bets are unchanged.
+    assert _settle([1, 10], [10, 7], 10) == 15
+    assert _settle([10, 6], [10, 7], 10, surrendered=True) == -5
+
+
+def test_insurance_on_min_bet_is_placed():
+    bj = _live_table()
+    g = bj.guests[0]
+    g.bet, g.bets = 1.0, [1.0]
+    bj.act = [True]
+    bj._playSignal = lambda player: 3.5        # ten-rich shoe: COUNT insures at TC >= 3
+    bj.offerInsurance(3.5)
+    assert abs(g.insuranceBet - 0.5) < 1e-12, g.insuranceBet
+    # ...and it pays 2:1 when the dealer has a natural.
+    g.hand, g.handDone, g.surrendered = [[10, 7]], [False], [False]
+    bj.dealer.hand = [[1, 10]]
+    m0 = g.money
+    bj.settle(True)
+    assert abs((g.money - m0) - (2 * 0.5 - 1.0)) < 1e-12
+
+
 # --- runner (no pytest required) -------------------------------------------
 
 def _main():

@@ -745,9 +745,9 @@ def exp_practical_player(trials, rounds):
     from blackjack import Blackjack
 
     sess = R(3000, 300)               # table rounds per simulated career
-    UNIT = 10                         # $ per unit; keep bets >= 10 so insurance and
-    B0 = 300.0                        # other integer-money ops stay exact (a 1-unit
-    ruin = 0.5 * B0                   # bet would make insurance = 1//2 = 0, etc.)
+    UNIT = 10                         # $ per unit
+    B0 = 300.0
+    ruin = 0.5 * B0
     step = max(1, sess // 300)
     trajs, fates, finals, survived = [], [], [], []
     for t in range(trials):
